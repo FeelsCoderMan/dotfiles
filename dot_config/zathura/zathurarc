@@ -1,0 +1,63 @@
+# ── General ────────────────────────────────────────────
+set selection-clipboard clipboard   # yank selections to the system clipboard
+set adjust-open         width       # open documents fit to width
+set scroll-step         80
+set scroll-page-aware   true
+set incremental-search  true
+set window-title-basename true
+set statusbar-home-tilde  true
+set guioptions          "sv"        # statusbar + vertical scrollbar
+set font                "JetBrainsMono Nerd Font 11"
+set database            "sqlite"    # remember position/bookmarks
+
+# ── Colours (matches kitty: noctalia / Rosé Pine Moon) ─
+set default-bg            "#232136"
+set default-fg            "#e0def4"
+
+set statusbar-bg          "#393552"
+set statusbar-fg          "#e0def4"
+set inputbar-bg           "#232136"
+set inputbar-fg           "#e0def4"
+
+set notification-bg       "#393552"
+set notification-fg       "#e0def4"
+set notification-error-bg "#eb6f92"
+set notification-error-fg "#232136"
+set notification-warning-bg "#f6c177"
+set notification-warning-fg "#232136"
+
+set highlight-color        "rgba(246,193,119,0.4)"
+set highlight-active-color "rgba(234,154,151,0.5)"
+
+set completion-bg           "#393552"
+set completion-fg           "#e0def4"
+set completion-highlight-bg "#ea9a97"
+set completion-highlight-fg "#232136"
+set completion-group-bg     "#232136"
+set completion-group-fg     "#908caa"
+
+set index-bg        "#232136"
+set index-fg        "#e0def4"
+set index-active-bg "#393552"
+set index-active-fg "#ea9a97"
+
+# Dark mode for page content (toggle with Ctrl+r)
+set recolor              true
+set recolor-keephue      true
+set recolor-lightcolor   "#232136"
+set recolor-darkcolor    "#e0def4"
+
+# ── Keys ───────────────────────────────────────────────
+map <C-r> recolor
+map i     recolor
+map u     scroll half-up
+map d     scroll half-down
+map D     toggle_page_mode
+map r     reload
+map R     rotate
+map K     zoom in
+map J     zoom out
+map p     print
+map <C-n> toggle_statusbar
+map f     toggle_fullscreen
+map [fullscreen] f toggle_fullscreen

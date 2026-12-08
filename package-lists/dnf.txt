@@ -5,6 +5,8 @@ niri
 noctalia
 kitty
 alacritty
+zathura
+zathura-pdf-mupdf
 # Used by the niri key bindings and ~/.local/bin/display-mode
 libnotify
 playerctl
