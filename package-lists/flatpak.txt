@@ -1,0 +1,7 @@
+# Flathub app IDs, one per line.
+io.github.sxyazi.yazi
+com.bitwarden.desktop
+com.google.Chrome
+md.obsidian.Obsidian
+net.cozic.joplin_desktop
+rest.insomnia.Insomnia

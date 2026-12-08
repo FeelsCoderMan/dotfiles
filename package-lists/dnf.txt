@@ -1,0 +1,34 @@
+# Fedora packages, one per line.
+
+# Desktop
+niri
+noctalia
+kitty
+alacritty
+# Used by the niri key bindings and ~/.local/bin/display-mode
+libnotify
+playerctl
+wireplumber
+wl-mirror
+wdisplays
+
+# Shell
+zsh
+zsh-syntax-highlighting
+tmux
+
+# Development
+neovim
+git
+gh
+lazygit
+fd-find
+ripgrep
+fzf
+btop
+
+# Needed by install.sh itself
+chezmoi
+flatpak
+curl
+unzip

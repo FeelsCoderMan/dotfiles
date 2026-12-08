@@ -1,0 +1,11 @@
+# Repo files that are not configs: chezmoi must not copy them into $HOME.
+README.md
+LICENSE
+go.mod
+go.sum
+*.go
+cmd/
+internal/
+package-lists/
+docs/
+dotfiles
