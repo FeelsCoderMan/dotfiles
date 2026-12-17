@@ -17,8 +17,8 @@ import (
 )
 
 // Dotfiles points chezmoi at this repo, copies the configs into $HOME and
-// builds display-mode. chezmoi asks before overwriting a file the user has
-// changed.
+// builds display-mode and software-update. chezmoi asks before overwriting
+// a file the user has changed.
 type Dotfiles struct {
 	Env
 }
@@ -33,6 +33,22 @@ func (d Dotfiles) chezmoiConfig() string {
 
 func (d Dotfiles) displayMode() string {
 	return filepath.Join(d.Home, constants.DisplayModePath)
+}
+
+func (d Dotfiles) softwareUpdate() string {
+	return filepath.Join(d.Home, constants.SoftwareUpdatePath)
+}
+
+// program is a Go program in this repo that the step builds into $HOME.
+type program struct {
+	id, name, pkg, path string
+}
+
+func (d Dotfiles) programs() []program {
+	return []program{
+		{constants.ItemDisplayMode, constants.DisplayModeName, constants.DisplayModePackage, d.displayMode()},
+		{constants.ItemSoftwareUpdate, constants.SoftwareUpdateName, constants.SoftwareUpdatePackage, d.softwareUpdate()},
+	}
 }
 
 var (
@@ -101,11 +117,6 @@ func (d Dotfiles) Plan(ctx context.Context) ([]installer.Item, error) {
 		return nil, err
 	}
 
-	built, err := d.displayModeUpToDate()
-	if err != nil {
-		return nil, err
-	}
-
 	group := fmt.Sprintf(constants.GroupDotfilesFmt, d.Home)
 	changed, known := d.changed(ctx)
 
@@ -135,20 +146,28 @@ func (d Dotfiles) Plan(ctx context.Context) ([]installer.Item, error) {
 		})
 	}
 
-	items = append(items, installer.Item{
-		ID:    constants.ItemDisplayMode,
-		Group: group,
-		Name:  constants.DisplayModeName,
-		From:  fmt.Sprintf(constants.FromBuiltFmt, constants.DisplayModePackage),
-		To:    tilde(d.Home, d.displayMode()),
-		Done:  built,
-	})
+	for _, p := range d.programs() {
+		built, err := d.upToDate(p.path)
+		if err != nil {
+			return nil, err
+		}
+
+		items = append(items, installer.Item{
+			ID:    p.id,
+			Group: group,
+			Name:  p.name,
+			From:  fmt.Sprintf(constants.FromBuiltFmt, p.pkg),
+			To:    tilde(d.Home, p.path),
+			Done:  built,
+		})
+	}
 
 	return items, nil
 }
 
 func (d Dotfiles) Apply(ctx context.Context, pending []installer.Item) error {
-	files, build := false, false
+	files := false
+	build := map[string]bool{}
 
 	for _, it := range pending {
 		switch it.ID {
@@ -158,8 +177,8 @@ func (d Dotfiles) Apply(ctx context.Context, pending []installer.Item) error {
 			}
 		case constants.ItemConfigFile:
 			files = true
-		case constants.ItemDisplayMode:
-			build = true
+		case constants.ItemDisplayMode, constants.ItemSoftwareUpdate:
+			build[it.ID] = true
 		}
 	}
 
@@ -169,11 +188,17 @@ func (d Dotfiles) Apply(ctx context.Context, pending []installer.Item) error {
 		}
 	}
 
-	if build {
-		args := system.Args([]string{constants.ArgsGoDir, d.Repo}, constants.ArgsGoBuild...)
-		args = append(args, d.displayMode(), constants.DisplayModePackage)
+	for _, p := range d.programs() {
+		if !build[p.id] {
+			continue
+		}
 
-		return d.Sys.Run(ctx, constants.CmdGo, args...)
+		args := system.Args([]string{constants.ArgsGoDir, d.Repo}, constants.ArgsGoBuild...)
+		args = append(args, p.path, p.pkg)
+
+		if err := d.Sys.Run(ctx, constants.CmdGo, args...); err != nil {
+			return err
+		}
 	}
 
 	return nil
@@ -187,10 +212,10 @@ func (d Dotfiles) writeChezmoiConfig() error {
 	return os.WriteFile(d.chezmoiConfig(), fmt.Appendf(nil, constants.ChezmoiConfig, d.Repo), 0o644)
 }
 
-// displayModeUpToDate reports whether the installed display-mode is newer
-// than every Go source file in the repo.
-func (d Dotfiles) displayModeUpToDate() (bool, error) {
-	info, err := os.Stat(d.displayMode())
+// upToDate reports whether the program built at path is newer than every
+// Go source file in the repo.
+func (d Dotfiles) upToDate(path string) (bool, error) {
+	info, err := os.Stat(path)
 	if err != nil {
 		return false, nil // not built yet
 	}

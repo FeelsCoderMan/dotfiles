@@ -1,0 +1,12 @@
+[Unit]
+Description=Install software updates and notify when done
+Documentation=man:pkcon(1)
+# Like Plasma's unattended updates: don't drain the battery.
+ConditionACPower=true
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/software-update
+# Stay out of the way of whatever the user is doing.
+Nice=10
+IOSchedulingClass=idle

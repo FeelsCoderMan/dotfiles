@@ -1,0 +1,10 @@
+[Unit]
+Description=Install software updates 10 minutes after login, then every 12 hours
+
+[Timer]
+OnStartupSec=10min
+OnUnitActiveSec=12h
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

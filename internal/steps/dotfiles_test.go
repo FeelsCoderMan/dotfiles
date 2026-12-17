@@ -122,7 +122,7 @@ func TestDotfilesCheck(t *testing.T) {
 }
 
 func TestDotfilesPlan(t *testing.T) {
-	allItems := []string{constants.NameChezmoiConfig, "~/.config/kitty/", "~/.config/niri/", "~/.tmux.conf", "~/.zshrc", constants.DisplayModeName}
+	allItems := []string{constants.NameChezmoiConfig, "~/.config/kitty/", "~/.config/niri/", "~/.tmux.conf", "~/.zshrc", constants.DisplayModeName, constants.SoftwareUpdateName}
 
 	tests := map[string]struct {
 		chezmoi     bool   // chezmoi is installed
@@ -135,11 +135,11 @@ func TestDotfilesPlan(t *testing.T) {
 		"changed files are pending, a folder once": {
 			chezmoi:     true,
 			status:      " M .config/kitty/kitty.conf\n M .config/kitty/themes/a.conf\n M .zshrc\n",
-			wantPending: []string{constants.NameChezmoiConfig, "~/.config/kitty/", "~/.zshrc", constants.DisplayModeName},
+			wantPending: []string{constants.NameChezmoiConfig, "~/.config/kitty/", "~/.zshrc", constants.DisplayModeName, constants.SoftwareUpdateName},
 		},
 		"nothing changed": {
 			chezmoi:     true,
-			wantPending: []string{constants.NameChezmoiConfig, constants.DisplayModeName},
+			wantPending: []string{constants.NameChezmoiConfig, constants.DisplayModeName, constants.SoftwareUpdateName},
 		},
 	}
 
@@ -172,13 +172,13 @@ func TestDotfilesApply(t *testing.T) {
 		pending      []string // item IDs to apply
 		wantSettings bool
 		wantChezmoi  bool
-		wantBuild    bool
+		wantBuild    []string // packages built, in order
 	}{
 		"everything pending": {
-			pending:      []string{constants.ItemChezmoiConfig, constants.ItemConfigFile, constants.ItemDisplayMode},
+			pending:      []string{constants.ItemChezmoiConfig, constants.ItemConfigFile, constants.ItemDisplayMode, constants.ItemSoftwareUpdate},
 			wantSettings: true,
 			wantChezmoi:  true,
-			wantBuild:    true,
+			wantBuild:    []string{constants.DisplayModePackage, constants.SoftwareUpdatePackage},
 		},
 		"only chezmoi settings": {
 			pending:      []string{constants.ItemChezmoiConfig},
@@ -190,7 +190,11 @@ func TestDotfilesApply(t *testing.T) {
 		},
 		"only display-mode": {
 			pending:   []string{constants.ItemDisplayMode},
-			wantBuild: true,
+			wantBuild: []string{constants.DisplayModePackage},
+		},
+		"only software-update": {
+			pending:   []string{constants.ItemSoftwareUpdate},
+			wantBuild: []string{constants.SoftwareUpdatePackage},
 		},
 	}
 
@@ -210,9 +214,14 @@ func TestDotfilesApply(t *testing.T) {
 				want = append(want, cmdline(constants.CmdChezmoi, system.Args(constants.ArgsChezmoiApply, env.Repo)...))
 			}
 
-			if tc.wantBuild {
+			outputs := map[string]string{
+				constants.DisplayModePackage:    d.displayMode(),
+				constants.SoftwareUpdatePackage: d.softwareUpdate(),
+			}
+
+			for _, pkg := range tc.wantBuild {
 				build := system.Args([]string{constants.ArgsGoDir, env.Repo}, constants.ArgsGoBuild...)
-				build = append(build, d.displayMode(), constants.DisplayModePackage)
+				build = append(build, outputs[pkg], pkg)
 				want = append(want, cmdline(constants.CmdGo, build...))
 			}
 

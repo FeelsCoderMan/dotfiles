@@ -11,8 +11,9 @@ package constants
 
 // Names of the programs in this repo.
 const (
-	ProgramName     = "dotfiles"
-	DisplayModeName = "display-mode"
+	ProgramName        = "dotfiles"
+	DisplayModeName    = "display-mode"
+	SoftwareUpdateName = "software-update"
 )
 
 // Exit codes, following common CLI conventions.
@@ -44,7 +45,7 @@ type StepInfo struct {
 var Steps = []StepInfo{
 	{StepPackages, "dnf packages and Flatpaks listed in package-lists/"},
 	{StepShell, "oh-my-zsh, zsh-autosuggestions, JetBrainsMono Nerd Font, zsh as login shell"},
-	{StepDotfiles, "copies the configs into your home folder and builds display-mode"},
+	{StepDotfiles, "copies the configs into your home folder and builds display-mode and software-update"},
 	{StepSystem, "points zsh at ~/.config/zsh; makes the login screen preselect niri (Plasma Login only)"},
 }
 
@@ -73,8 +74,8 @@ const (
 	RepoMarker      = DNFListPath // its presence identifies the repo folder
 )
 
-// GoSources are the repo paths whose changes mean display-mode must be
-// rebuilt.
+// GoSources are the repo paths whose changes mean display-mode and
+// software-update must be rebuilt.
 var GoSources = []string{"go.mod", "cmd", "internal"}
 
 // Paths under $HOME.
@@ -83,8 +84,9 @@ const (
 	AutosuggestionsPath = ".oh-my-zsh/custom/plugins/zsh-autosuggestions"
 	FontPath            = ".local/share/fonts/JetBrainsMono"
 	ChezmoiConfigPath   = ".config/chezmoi/chezmoi.toml"
-	ZshConfigPath       = ".config/zsh"             // ZDOTDIR: zsh reads .zshrc from here
-	DisplayModePath     = ".local/bin/display-mode" // niri's Super+P runs it
+	ZshConfigPath       = ".config/zsh"                // ZDOTDIR: zsh reads .zshrc from here
+	DisplayModePath     = ".local/bin/display-mode"    // niri's Super+P runs it
+	SoftwareUpdatePath  = ".local/bin/software-update" // its systemd user timer runs it
 )
 
 // System paths. The /etc ones are relative to a root folder, so tests can
@@ -122,7 +124,7 @@ const (
 	HiddenPrefix     = "."
 
 	SourceDirPattern  = `(?m)^\s*sourceDir\s*=\s*"(.*)"`
-	AttrPrefixPattern = `^(executable_|private_|readonly_|empty_)+`
+	AttrPrefixPattern = `^(executable_|private_|readonly_|empty_|symlink_)+`
 	PreselectPattern  = `(?m)^PreselectedSession=`
 	ZdotdirPattern    = `(?m)^\s*export\s+ZDOTDIR=`
 )
@@ -151,6 +153,7 @@ const (
 	CmdNotifySend = "notify-send"
 	CmdMirror     = "wl-mirror"
 	CmdSettings   = "wdisplays"
+	CmdPkcon      = "pkcon"
 )
 
 // RequiredCommands must exist before anything is installed.
@@ -199,6 +202,16 @@ var (
 	ArgsNotifyApp   = []string{"-a"}
 	ArgsOn          = "on"
 	ArgsOff         = "off"
+
+	ArgsNotifyIcon    = "-i"
+	ArgsNotifyUrgency = "-u"
+
+	ArgsPkconRefresh    = []string{"--plain", "--noninteractive", "refresh"}
+	ArgsPkconGetUpdates = []string{"--plain", "get-updates"}
+	ArgsPkconUpdate     = []string{"--plain", "--noninteractive", "update"}
+	ArgsFlatpakUpdates  = []string{"remote-ls", "--updates", "--columns=application"}
+	ArgsFlatpakUpdate   = []string{"update", "--noninteractive", "-y"}
+	ArgsNeedsRestarting = []string{"needs-restarting", "-r"}
 )
 
 // PkillNoMatch is pkill's exit code when no process matched.
@@ -230,6 +243,7 @@ const (
 	ItemPreselect       = "preselect"
 	ItemZdotdir         = "zdotdir"
 	ItemDisplayMode     = "displaymode"
+	ItemSoftwareUpdate  = "softwareupdate"
 )
 
 // Item names and sources shown in the plan.
@@ -434,4 +448,62 @@ const (
 	DisplayHelpSettingsFmt = "opens %s"
 	DisplayHelpOutro       = "\nniri runs it with Super+P. Errors also appear as a notification."
 	DisplayHelpOpt         = "  -h, --help   Show this help"
+)
+
+// ---------------------------------------------------------------------------
+// software-update
+// ---------------------------------------------------------------------------
+
+const (
+	SoftwareUpdatePackage = "./cmd/software-update" // Go package, relative to the repo
+	UpdateAppName         = "Software Update"
+	UpdateIcon            = "system-software-update"
+	UrgencyLow            = "low"
+	UrgencyNormal         = "normal"
+	UrgencyCritical       = "critical"
+
+	// PkconNothingToDo is pkcon's exit code when there was nothing to do,
+	// such as an update with no updates.
+	PkconNothingToDo = 5
+	// NeedsRestartExit is dnf needs-restarting -r's exit code when the
+	// computer should be restarted.
+	NeedsRestartExit = 1
+
+	PkgIDOpen  = "(" // pkcon get-updates ends each package line with (repo)
+	PkgIDClose = ")"
+	PkgFields  = 3 // type, package, (repo)
+)
+
+// software-update notifications.
+const (
+	UpdateTitleInstalling = "Installing software updates"
+	UpdateTitleDone       = "Software updates installed"
+	UpdateTitleFailed     = "Software update failed"
+	UpdateBodyCountFmt    = "%s and %s"
+	UpdatePackagesFmt     = "%d system package(s)"
+	UpdateAppsFmt         = "%d Flatpak app(s)"
+	UpdateBodyDoneFmt     = "%s updated."
+	UpdateBodyRestart     = " Restart the computer to finish."
+	UpdateBodyFailedFmt   = "%v\nDetails: journalctl --user -u " + SoftwareUpdateName
+)
+
+// software-update errors.
+const (
+	ErrRefreshFmt      = "refreshing the package lists: %w"
+	ErrListUpdatesFmt  = "listing package updates: %w"
+	ErrListFlatpaksFmt = "listing Flatpak updates: %w"
+	ErrUpdateFmt       = "installing package updates: %w"
+	ErrFlatpakFmt      = "updating Flatpaks: %w"
+	ErrUpdateNotifyFmt = "%s: couldn't show a notification: %v\n"
+)
+
+// software-update help.
+const (
+	UpdateHelpUsageFmt = "Usage: %s\n\n"
+	UpdateHelpIntro    = "Installs every system package and Flatpak update, then shows a notification\n" +
+		"saying what was updated and whether to restart. Nothing is shown when\n" +
+		"everything is up to date; errors also appear as a notification.\n\n" +
+		"A systemd user timer runs it 10 minutes after login and every 12 hours,\n" +
+		"only on AC power. Run it now with: systemctl --user start " + SoftwareUpdateName
+	UpdateHelpOpt = "  -h, --help   Show this help"
 )
